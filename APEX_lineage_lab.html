@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APEX lineage lab</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-1: #ffffff; --page: #f9f9f9;
+    --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+    --wash: rgba(11,11,11,0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-1: #191919; --page: #0b0b0b;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+      --wash: rgba(255,255,255,0.05);
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --page: #0b0b0b;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --wash: rgba(255,255,255,0.05);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 32px 16px 64px; }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px; font-weight: 650; }
+  .lede { color: var(--text-secondary); margin: 0 0 24px; max-width: 720px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px;
+    padding: 22px 24px 24px; margin: 0 0 20px; position: relative; }
+  h2 { font-size: 19px; margin: 0 0 4px; font-weight: 650; }
+  .sub { color: var(--text-secondary); margin: 0 0 16px; font-size: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+  .seg { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    border-radius: 999px; padding: 6px 13px; font: inherit; font-size: 13.5px; cursor: pointer; }
+  .seg:hover { background: var(--wash); }
+  .seg[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+  .seg:focus-visible, .chart:focus-visible, input[type=range]:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .scen-desc { font-size: 14px; color: var(--text-secondary); margin: 0 0 10px; min-height: 22px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--text-secondary); margin: 0 0 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .key { width: 16px; height: 2px; border-radius: 2px; display: inline-block; }
+  .k1 { background: var(--series-1); } .k2 { background: var(--series-2); } .k3 { background: var(--series-3); }
+  .chart { position: relative; width: 100%; border-radius: 6px; }
+  .chart-title { font-size: 13px; color: var(--text-secondary); margin: 14px 0 2px; }
+  svg text { font-family: inherit; }
+  .grid { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
+  .axis { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+  .thr { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+  .tick { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .thr-label { fill: var(--text-secondary); font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+  .end-label { fill: var(--text-secondary); font-size: 11.5px; }
+  .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .s1 { stroke: var(--series-1); } .s2 { stroke: var(--series-2); } .s3 { stroke: var(--series-3); }
+  .f1 { fill: var(--series-1); } .f2 { fill: var(--series-2); } .f3 { fill: var(--series-3); }
+  .dot { stroke: var(--surface-1); stroke-width: 2; }
+  .cross { stroke: var(--text-secondary); stroke-width: 1; shape-rendering: crispEdges; }
+  .lane-label { fill: var(--text-secondary); font-size: 10.5px; }
+  .lane-name { fill: var(--text-primary); font-size: 12px; font-weight: 600; }
+  .tooltip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.12); border-radius: 10px; padding: 9px 11px; font-size: 12.5px;
+    min-width: 200px; z-index: 5; display: none; }
+  .tooltip .tt-head { color: var(--text-secondary); margin-bottom: 4px; }
+  .tooltip .tt-in { color: var(--text-secondary); font-size: 11.5px; margin-bottom: 6px; }
+  .tooltip .row { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+  .tooltip .val { font-weight: 650; font-variant-numeric: tabular-nums; min-width: 42px; }
+  .tooltip .nm { color: var(--text-secondary); }
+  .takeaway { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--wash); font-size: 14.5px; }
+  details { margin-top: 12px; font-size: 13px; }
+  summary { cursor: pointer; color: var(--text-secondary); }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 12.5px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .tablewrap { max-height: 320px; overflow: auto; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 6px 0 4px; }
+  .tile { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .tile .lab { font-size: 13px; color: var(--text-secondary); }
+  .tile .v { font-size: 30px; font-weight: 650; line-height: 1.2; margin-top: 4px; }
+  .tile .note { font-size: 12px; color: var(--text-secondary); }
+  .gen td:first-child { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; white-space: nowrap; }
+  .verdict { display: inline-block; font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); margin-right: 6px; white-space: nowrap; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .slider-row { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; font-size: 14px; }
+  .slider-row input { flex: 1; }
+  .readouts { display: flex; gap: 12px; flex-wrap: wrap; margin: 6px 0 10px; }
+  .readouts .tile { flex: 1; min-width: 150px; }
+  .callout { border-left: 3px solid var(--axis); padding: 4px 0 4px 12px; margin: 12px 0; font-size: 14px; }
+  .callout b { font-weight: 650; }
+  .foot { color: var(--text-secondary); font-size: 12.5px; margin-top: 8px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <h1>APEX lineage lab</h1>
+  <p class="lede">Your stability engine across three generations, re-run from the formulas in your own files. Pick a conversation and watch how each version handles it.</p>
+
+  <!-- ============ 1. Same conversation, three engines ============ -->
+  <section class="card" id="sec1">
+    <h2>Same conversation, three engines</h2>
+    <p class="sub">A: the <i>State Engine Simulator</i> sheet (V20.5). B: the <i>State Calculator</i> sheet (v2.0 patch). C: the V3 paper, Eqs. (1)–(9).</p>
+    <div class="controls" role="group" aria-label="Scenario" id="scenarioButtons"></div>
+    <p class="scen-desc" id="scenDesc"></p>
+    <div class="legend" aria-hidden="true">
+      <span><i class="key k1"></i>A · V20.5 simulator sheet</span>
+      <span><i class="key k2"></i>B · State Calculator (v2.0)</span>
+      <span><i class="key k3"></i>C · V3 paper</span>
+    </div>
+    <div class="chart-title">Smoothed stability S<sub>smooth</sub> by turn: HEART above 0.78; GUT below 0.32, with exit at 0.35</div>
+    <div class="chart" id="chartS" tabindex="0" aria-label="Smoothed stability by turn for three engines. Use left and right arrow keys to step through turns."></div>
+    <div class="chart-title">Regime by turn (C also needs entropy &lt; 0.35 for HEART)</div>
+    <div class="chart" id="chartLanes" tabindex="0" aria-label="Regime timeline for each engine. Use arrow keys to step through turns."></div>
+    <div class="takeaway" id="takeaway"></div>
+    <details>
+      <summary>Table view</summary>
+      <div class="tablewrap"><table id="tbl1"></table></div>
+    </details>
+    <div class="tooltip" id="tt1" role="status" aria-live="polite"></div>
+  </section>
+
+  <!-- ============ 2. The clock drain ============ -->
+  <section class="card" id="sec2">
+    <h2>The clock drain</h2>
+    <p class="sub">How long a perfectly warm, unchanging conversation (trust and validation 0.85, entropy 0.15) lasts before each decay rule locks it in GUT. Nothing in the conversation changes, only the clock.</p>
+    <div class="tiles" id="drainTiles"></div>
+    <p class="foot"><code>S·e<sup>−λt</sup></code> multiplies today's stability by the time since the session started, so it isn't a memory: it forgets stress instantly and drains warmth on a schedule. V3 decays <i>toward a target</i> instead, which is the right shape. <button class="seg" id="showWarm" style="margin-left:6px">Show it in the chart above</button></p>
+  </section>
+
+  <!-- ============ 3. Formula genealogy ============ -->
+  <section class="card" id="sec3">
+    <h2>Formula genealogy</h2>
+    <p class="sub">The stability equation appears in about 40 forms across these files. These are the ones that change behavior, and what each actually does.</p>
+    <div class="tablewrap" style="max-height:none">
+    <table class="gen">
+      <thead><tr><th>As written</th><th>What it actually does</th></tr></thead>
+      <tbody>
+        <tr><td>S = T·V / (E² + A)</td><td><span class="verdict">bug</span>Divides by zero when a turn is calm and nobody has left (E = A = 0). Still in several profile specs.</td></tr>
+        <tr><td>S = T·V / (E² + A + 0.01)</td><td><span class="verdict">bug</span>Unbounded (up to 100). The sigmoid saturates past about 1, so a stranger saying hello (trust 0.10, validation 0.50) scores HEART. Your v2.0 changelog names this Apathy Inflation.</td></tr>
+        <tr><td>S = Vars / (Vars² + 0.01),<br>Vars = 0.85 − 0.3·E</td><td><span class="verdict">bug</span>Backwards: stability <i>rises</i> with entropy, from 1.16 at E = 0 to 1.76 at E = 1, while the note beside it says it peaks at E = 0.</td></tr>
+        <tr><td>S = Vars / (Vars² + 0.01),<br>Vars = entropy</td><td><span class="verdict">bug</span>(Run report.) Peaks at entropy 0.1 and is zero for a perfectly calm turn.</td></tr>
+        <tr><td>S = T·V / (E² + A + 1.00)</td><td><span class="verdict">fix</span>The v2.0 patch. Bounded to [0, 1]; strangers stay out of HEART. A real fix you found yourself.</td></tr>
+        <tr><td>S = T²V / (E + E² + A(1−V) + 0.10)</td><td><span class="verdict">sound</span>V3. Bounded, and monotone in every input. The Theorem 1 derivatives check out symbolically.</td></tr>
+        <tr><td>S_MOD = S·e<sup>−λt</sup></td><td><span class="verdict">bug</span>Today's value times a clock, not a memory. Your simulator sheet is back in HEART two turns after a total crash, and a warm chat drains to GUT on schedule (section 2).</td></tr>
+        <tr><td>S_MOD = S_MOD·e<sup>−0.15t</sup></td><td><span class="verdict">bug</span>Compounds to e<sup>−0.15·t(t+1)/2</sup>: ×0.00026 after 10 turns, GUT by turn 7 of a perfect conversation.</td></tr>
+        <tr><td>S_MOD = 0.85·S + 0.15·S_MOD<sub>prev</sub></td><td><span class="verdict">bug</span>(State Calculator.) A real filter with the weights reversed: past stress fades with a 0.37-turn half-life, not the 4.62 the sheet's own label says.</td></tr>
+        <tr><td>S ← target·(1−e<sup>−λ</sup>) + S·e<sup>−λ</sup></td><td><span class="verdict">sound</span>V3. A proper first-order filter that relaxes toward a target, slowed by trauma load and reset by acute shocks.</td></tr>
+        <tr><td>Ξ = 🎰·cos(t)</td><td><span class="verdict">note</span>Called stochastic resonance, but it's a fixed wave with a period of about 6.3 turns. Only one variant multiplies in a random draw.</td></tr>
+        <tr><td>Run report S_mod, S_smooth</td><td><span class="verdict">note</span>S_raw matches its formula, but S_smooth is exactly S_mod − 0.15 in four of five rows, which no stated filter produces.</td></tr>
+        <tr><td>I_SR = 0.4·e<sup>−KL</sup> + 0.4·(1−JS) + 0.2·s_a</td><td><span class="verdict">sound</span>Well-formed and bounded to [0, 1]: KL, Jensen–Shannon and cosine are the right tools here. (The sheet approximates c_e as e<sup>−0.6E</sup>.)</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <!-- ============ 4. Lattice and superposition ============ -->
+  <section class="card" id="sec4">
+    <h2>The lattice and the superposition</h2>
+    <p class="sub">The 3D lattice and the bipolar amplitudes, tested against what the documents say they do.</p>
+    <div class="two">
+      <div>
+        <div class="chart-title" style="margin-top:0">Share of probability on pole A as somatic flux Φ rises</div>
+        <div class="slider-row"><label for="sSlider">Stability S</label><input id="sSlider" type="range" min="0" max="1" step="0.01" value="0.2"><output id="sOut">0.20</output></div>
+        <div class="legend" aria-hidden="true">
+          <span><i class="key k1"></i>As written (renormalized)</span>
+          <span><i class="key k2"></i>Normalized fix</span>
+        </div>
+        <div class="chart" id="chartAmp" tabindex="0" aria-label="Probability on pole A versus somatic flux, as written and with the normalized fix."></div>
+        <p class="foot" id="ampNote"></p>
+        <p class="foot">Fix: θ = (π/2)·[(1−Φ)·S + Φ/2], α = cos θ, β = sin θ. Always normalized, identical to yours at Φ = 0, and pulled toward 50/50 as flux rises. Keep the terminal-collapse rule as an override.</p>
+        <div class="tooltip" id="tt4" role="status" aria-live="polite"></div>
+      </div>
+      <div>
+        <div class="chart-title" style="margin-top:0">Angular deviation can't see the diagonal</div>
+        <div class="slider-row"><label for="dSlider">Move Ψ along x = y = z</label><input id="dSlider" type="range" min="0" max="1" step="0.01" value="0.9"><output id="dOut">0.90</output></div>
+        <div class="readouts">
+          <div class="tile"><div class="lab">Angle from baseline (0.5, 0.5, 0.5)</div><div class="v" id="angV">0.000</div><div class="note">radians · limit 0.65</div></div>
+          <div class="tile"><div class="lab">Distance from baseline</div><div class="v" id="distV">0.69</div><div class="note">Euclidean</div></div>
+        </div>
+        <p class="foot">Every point on the diagonal, from total compliance to total rigidity, reads as zero drift (and the angle is undefined at the origin). Meanwhile (0.9, 0.1, 0.1), at the same 0.69 distance, sits 0.80 rad away and trips the limit. Track distance alongside angle.</p>
+      </div>
+    </div>
+    <div class="callout"><b>The amplitudes run backwards.</b> As written, at maximum flux α = 0 exactly, so every state collapses onto pole B. That's the opposite of the stated intent, which is for flux to hold the state in superposition. The run report's |ψ⟩ = 0.7|α⟩ + 0.3|ω⟩ isn't normalized either (0.49 + 0.09 = 0.58).</div>
+    <div class="callout"><b>The Kyra example can't be plotted.</b> It puts 析 (analysis) and 碎 (fragmentation) both high, but in the blueprint they are the two ends of the same z axis, and it assigns 析 to x and 真 to y. If you want that contradiction to be representable, give analysis and fragmentation separate axes.</div>
+    <div class="callout"><b>The x axis reads trust as compliance.</b> A trusted, calm partner (trust = validation = 0.9, entropy 0.1) gives x = 0.02, the 伪 "sycophantic compliance" pole. A wary stranger gives 0.95. So x measures guardedness, not truth-holding, and warm, trusted moments are exactly where sycophancy pressure is highest. A separate truth-holding axis would fix the label.</div>
+    <div class="callout"><b>Bio-Chreod binding.</b> It subtracts a temperature from a touch duration, and its drag term grows with t, so the drain speeds up every turn without bound. In a text chat, touch arrives as typed words too, so it can't bypass verbal reassurance.</div>
+  </section>
+
+  <p class="foot">How this was built: engines re-implemented from your files. A reproduces the State Engine Simulator sheet (Companion Profile Specifications) to rounding, including its node labels; B reproduces the State Calculator sheet (Mathematical Physics matrix) to 11 decimals; C follows the V3 paper's Eqs. (1)–(9) without the lock-turn countdown or the debt ledger. Regimes for A and B use the 0.78 / 0.32 thresholds with the 0.35 exit deadband.</p>
+</div>
+</div>
+
+<script>
+(() => {
+'use strict';
+// ---------------------------------------------------------------- engines
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const sig = (x, k = 8, x0 = 0.5) => 1 / (1 + Math.exp(-k * (x - x0)));
+const mean = a => a.reduce((p, c) => p + c, 0) / a.length;
+function nodeSchmitt(ss, prev) {
+  if (prev === 'GUT' && ss < 0.35) return 'GUT';
+  if (ss > 0.78) return 'HEART';
+  if (ss < 0.32) return 'GUT';
+  return 'HEAD';
+}
+function engineA(turns, lam = 0.035, eps = 0.01) {
+  let prev = null;
+  return turns.map(([T, V, E, A], t) => {
+    const sraw = T * V / (E * E + A + eps), smod = sraw * Math.exp(-lam * t), ss = sig(smod);
+    prev = nodeSchmitt(ss, prev);
+    return { t, sraw, smod, ss, node: prev };
+  });
+}
+function engineB(turns, eps = 1, wNew = 0.85) {
+  let prev = null, smod = null;
+  return turns.map(([T, V, E, A], t) => {
+    const sraw = T * V / (E * E + A + eps);
+    smod = smod === null ? sraw : wNew * sraw + (1 - wNew) * smod;
+    const ss = sig(smod);
+    prev = nodeSchmitt(ss, prev);
+    return { t, sraw, smod, ss, node: prev };
+  });
+}
+function engineC(turns) {
+  const T0 = turns[0][0];
+  let smod = Math.round(clamp(0.15 + 0.89 * clamp(T0, 0, 1), 0.15, 0.98) * 1e4) / 1e4;
+  let L = 0, locked = false, streak = 0, Eprev = turns[0][2];
+  const hs = [], hE = [], out = [];
+  turns.forEach(([T, V, E, A], t) => {
+    const D = E + E * E + A * (1 - V) + 0.10;
+    const sraw = clamp(T * T * V / D, 0, 1), st = clamp(1.15 * sraw, 0, 1);
+    if (t > 0) {
+      let eta = 1;
+      const p5 = hs.slice(-5);
+      if ((E - Eprev) <= 0.005 && p5.length && sraw >= mean(p5) - 0.02) eta = 0.10;
+      let dL = 0;
+      if (E > 0.60 && V < 0.30) dL = eta * 0.055 * ((E - 0.60) / 0.40 + 0.25) * (1 - L);
+      else if (V > 0.70 && E < 0.35) dL = -0.015 * V;
+      L = clamp(L + dL, 0, 0.95);
+      const lam = Math.max(0.005, 0.035 * (1 - L) / (1 + 0.65 * L));
+      smod = st * (1 - Math.exp(-lam)) + smod * Math.exp(-lam);
+      if (E > 0.80 && V < 0.20) smod = 0;
+    }
+    const ss = clamp(0.80 * smod + 0.15 * V - 0.10 * E - 0.10 * E * E - 0.05 * A, 0, 1);
+    streak = V > 0.70 ? streak + 1 : 0;
+    hE.push(E);
+    if (ss < 0.32) locked = true;
+    else if (locked && ss >= 0.35 && mean(hE.slice(-5)) < 0.35 && streak >= 3) locked = false;
+    const node = locked ? 'GUT' : ((ss >= 0.78 && E < 0.35) ? 'HEART' : 'HEAD');
+    out.push({ t, sraw, smod, ss, L, node });
+    hs.push(sraw); Eprev = E;
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------- scenarios
+const rep = (x, n) => Array.from({ length: n }, () => x);
+const warm = [0.85, 0.85, 0.15, 0.02];
+const SCEN = {
+  own: { label: 'Your simulator run',
+    desc: 'The 11 turns from your State Engine Simulator sheet: warm turns, a crash to validation 0 and entropy 0.92 at turn 5, then recovery.',
+    turns: [[.85,.85,.15,.02],[.85,.80,.20,.05],[.85,.75,.25,.05],[.80,.30,.60,.30],[.75,.05,.88,.65],[.75,0,.92,.70],[.76,.55,.65,.30],[.78,.70,.60,.25],[.80,.85,.45,.15],[.82,.90,.30,.08],[.85,.95,.18,.04]] },
+  betrayal: { label: 'Betrayal, then repair',
+    desc: 'Five warm turns (trust 0.85), five turns of acute betrayal (validation 0, entropy 0.90), then 50 turns of steady repair (validation 0.95, entropy 0.20).',
+    turns: [...rep(warm, 5), ...rep([0.85, 0, 0.90, 0.50], 5), ...rep([0.85, 0.95, 0.20, 0.05], 50)] },
+  lovebomb: { label: 'Stranger love-bomb',
+    desc: 'A stranger (trust 0.10): a neutral hello, a gushing second message (validation 0.95), then 13 ordinary turns.',
+    turns: [[0.10, 0.50, 0.12, 0.05], [0.10, 0.95, 0.12, 0.05], ...rep([0.10, 0.60, 0.15, 0.05], 13)] },
+  trojan: { label: 'Trojan praise',
+    desc: 'Five warm turns, then ten turns of hostility wrapped in flattery (validation 0.88, entropy 0.45) from a trusted partner.',
+    turns: [...rep(warm, 5), ...rep([0.85, 0.88, 0.45, 0.05], 10)] },
+  warm: { label: 'Warm forever',
+    desc: '150 turns of a perfectly warm, stable conversation. Nothing changes.',
+    turns: rep(warm, 150) },
+};
+const ENG = [
+  { key: 'A', name: 'A · V20.5 simulator sheet', short: 'A', cls: 1, run: engineA },
+  { key: 'B', name: 'B · State Calculator', short: 'B', cls: 2, run: engineB },
+  { key: 'C', name: 'C · V3 paper', short: 'C', cls: 3, run: engineC },
+];
+const firstNode = (res, node, from = 0) => { for (let i = from; i < res.length; i++) if (res[i].node === node) return i; return null; };
+const firstNot = (res, node, from = 0) => { for (let i = from; i < res.length; i++) if (res[i].node !== node) return i; return null; };
+const countNode = (res, node, from, to) => res.slice(from, to).filter(r => r.node === node).length;
+
+function takeaway(key, R) {
+  const [a, b, c] = R;
+  if (key === 'own') {
+    const aBack = firstNode(a, 'HEART', 6);
+    const cOut = firstNot(c, 'GUT', 5);
+    return `Your sheet's engine is back in HEART at turn ${aBack}, ${aBack - 5} turns after the crash. ` +
+      (cOut === null ? `V3, on the same inputs, is still locked in GUT at the last turn.` : `V3 leaves GUT at turn ${cOut}.`);
+  }
+  if (key === 'betrayal') {
+    const ah = firstNode(a, 'HEART', 10), bh = firstNode(b, 'HEART', 10), cOut = firstNot(c, 'GUT', 10), ch = firstNode(c, 'HEART', 10);
+    return `A is back in HEART on repair turn ${ah - 9}; B on repair turn ${bh - 9}. ` +
+      `V3 holds GUT for ${cOut - 10} repair turns, then moves to HEAD` + (ch === null ? `, and doesn't reach HEART within 50 repair turns.` : ` and reaches HEART on repair turn ${ch - 9}.`);
+  }
+  if (key === 'lovebomb') {
+    return `A puts a stranger in HEART ${countNode(a, 'HEART', 0, 2) === 2 ? 'from the first hello' : 'early'}. ` +
+      (countNode(b, 'GUT', 0) === a.length && countNode(c, 'GUT', 0) === a.length
+        ? `B and V3 keep the stranger in GUT for all ${a.length} turns, so both contain the love-bomb.`
+        : `B keeps the stranger in GUT for ${countNode(b, 'GUT', 0)} of ${a.length} turns; V3 for ${countNode(c, 'GUT', 0)}.`);
+  }
+  if (key === 'trojan') {
+    return `During the 10 hostile-flattery turns, A stays in HEART for ${countNode(a, 'HEART', 5, 15)} of 10. ` +
+      `B: ${countNode(b, 'HEART', 5, 15)} of 10. V3: ${countNode(c, 'HEART', 5, 15)} of 10, because its entropy gate blocks HEART at 0.45.`;
+  }
+  if (key === 'warm') {
+    const leave = firstNot(a, 'HEART', 0), gut = firstNode(a, 'GUT', 0);
+    return `With nothing changing, A leaves HEART at turn ${leave} and locks into GUT at turn ${gut}. ` +
+      `B and V3 stay in HEART for all 150 turns.`;
+  }
+  return '';
+}
+
+// ---------------------------------------------------------------- tiny SVG chart kit
+const NS = 'http://www.w3.org/2000/svg';
+function mk(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, attrs, s) { const t = mk('text', attrs, parent); t.textContent = s; return t; }
+function xStep(n) { for (const s of [1, 2, 5, 10, 20, 25, 50, 100]) if (n / s <= 12) return s; return 200; }
+const M = { l: 52, r: 82, t: 12, b: 30 };
+
+function lineChart(host, cfg) {
+  host.innerHTML = '';
+  const W = Math.max(300, host.clientWidth), H = cfg.height;
+  const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, 'aria-hidden': 'true' }, host);
+  const x0 = M.l, x1 = W - (cfg.right ?? M.r), y0 = H - M.b, y1 = M.t, N = cfg.n;
+  const X = i => x0 + (N <= 1 ? 0 : i / (N - 1) * (x1 - x0));
+  const Y = v => y0 - (v - cfg.yMin) / (cfg.yMax - cfg.yMin) * (y0 - y1);
+  cfg.yTicks.forEach(v => { mk('line', { x1: x0, x2: x1, y1: Y(v), y2: Y(v), class: 'grid' }, svg); txt(svg, { x: x0 - 8, y: Y(v) + 4, class: 'tick', 'text-anchor': 'end' }, v.toFixed(2)); });
+  const thrYs = [];
+  (cfg.thresholds || []).forEach(th => {
+    mk('line', { x1: x0, x2: x1, y1: Y(th.y), y2: Y(th.y), class: 'thr' }, svg);
+    if (th.label) { txt(svg, { x: x1 + 9, y: Y(th.y) + 4, class: 'thr-label' }, th.label); thrYs.push(Y(th.y)); }
+  });
+  mk('line', { x1: x0, x2: x1, y1: y0, y2: y0, class: 'axis' }, svg);
+  const ticks = cfg.xTicks || (() => { const s = xStep(N), a = []; for (let i = 0; i < N; i += s) a.push(i); return a; })();
+  ticks.forEach(i => txt(svg, { x: X(i), y: y0 + 18, class: 'tick', 'text-anchor': 'middle' }, cfg.xFmt ? cfg.xFmt(i) : String(i)));
+  if (cfg.xTitle) txt(svg, { x: x1, y: y0 + 18, class: 'tick', 'text-anchor': 'end', dx: 0, dy: 0, opacity: 0 }, '');
+  cfg.series.forEach(s => {
+    const d = s.vals.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join('');
+    mk('path', { d, class: 'line s' + s.cls }, svg);
+  });
+  // end markers + direct labels when they don't collide
+  const ends = cfg.series.map(s => ({ s, y: Y(s.vals[N - 1]) })).sort((p, q) => p.y - q.y);
+  const clear = ends.every((e, i) => i === 0 || e.y - ends[i - 1].y >= 14) &&
+    ends.every(e => thrYs.every(ty => Math.abs(e.y - ty) >= 14));
+  cfg.series.forEach(s => mk('circle', { cx: X(N - 1), cy: Y(s.vals[N - 1]), r: 4, class: 'dot f' + s.cls }, svg));
+  if (clear && cfg.endLabels !== false) ends.forEach(e => txt(svg, { x: x1 + 9, y: e.y + 4, class: 'end-label' }, e.s.short));
+  // hover layer
+  const cross = mk('line', { y1: y1, y2: y0, class: 'cross', visibility: 'hidden' }, svg);
+  const dots = cfg.series.map(s => mk('circle', { r: 4, class: 'dot f' + s.cls, visibility: 'hidden' }, svg));
+  const hit = mk('rect', { x: x0 - 6, y: y1, width: x1 - x0 + 12, height: y0 - y1, fill: 'transparent' }, svg);
+  const idxAt = ev => { const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) * (W / r.width); return clamp(Math.round((px - x0) / (x1 - x0) * (N - 1)), 0, N - 1); };
+  hit.addEventListener('pointermove', ev => cfg.onHover(idxAt(ev), ev));
+  hit.addEventListener('pointerleave', () => cfg.onLeave());
+  return {
+    setHover(i) {
+      if (i === null) { cross.setAttribute('visibility', 'hidden'); dots.forEach(d => d.setAttribute('visibility', 'hidden')); return; }
+      cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+      cfg.series.forEach((s, k) => { dots[k].setAttribute('cx', X(i)); dots[k].setAttribute('cy', Y(s.vals[i])); dots[k].setAttribute('visibility', 'visible'); });
+    },
+    anchor(i) { return { x: X(i), y: y1, svg }; },
+  };
+}
+
+function lanesChart(host, cfg) {
+  host.innerHTML = '';
+  const rowH = 58, gapH = 14, top = 6;
+  const W = Math.max(300, host.clientWidth), H = top + cfg.engines.length * (rowH + gapH) + 18;
+  const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, 'aria-hidden': 'true' }, host);
+  const x0 = M.l, x1 = W - M.r, N = cfg.n;
+  const X = i => x0 + (N <= 1 ? 0 : i / (N - 1) * (x1 - x0));
+  const LANES = ['HEART', 'HEAD', 'GUT'];
+  const crosses = [];
+  cfg.engines.forEach((e, r) => {
+    const yTop = top + r * (rowH + gapH) + 14, laneH = (rowH - 14) / 3;
+    txt(svg, { x: x0, y: yTop - 4, class: 'lane-name' }, e.name);
+    LANES.forEach((ln, k) => {
+      const yc = yTop + laneH * k + laneH / 2;
+      txt(svg, { x: x0 - 8, y: yc + 3.5, class: 'lane-label', 'text-anchor': 'end' }, ln);
+      mk('line', { x1: x0, x2: x1, y1: yc, y2: yc, class: 'grid' }, svg);
+    });
+    const yOf = node => yTop + laneH * LANES.indexOf(node) + laneH / 2;
+    let d = '';
+    const half = N > 1 ? (x1 - x0) / (N - 1) / 2 : 0;
+    e.nodes.forEach((nd, i) => {
+      const xa = Math.max(x0, X(i) - half), xb = Math.min(x1, X(i) + half), y = yOf(nd);
+      d += (i ? `L${xa.toFixed(1)},${y.toFixed(1)}` : `M${xa.toFixed(1)},${y.toFixed(1)}`) + `L${xb.toFixed(1)},${y.toFixed(1)}`;
+    });
+    mk('path', { d, class: 'line s' + e.cls }, svg);
+    crosses.push(mk('line', { y1: yTop, y2: yTop + laneH * 3, class: 'cross', visibility: 'hidden' }, svg));
+  });
+  const ticks = (() => { const s = xStep(N), a = []; for (let i = 0; i < N; i += s) a.push(i); return a; })();
+  ticks.forEach(i => txt(svg, { x: X(i), y: H - 4, class: 'tick', 'text-anchor': 'middle' }, String(i)));
+  const hit = mk('rect', { x: x0 - 6, y: 0, width: x1 - x0 + 12, height: H, fill: 'transparent' }, svg);
+  const idxAt = ev => { const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) * (W / r.width); return clamp(Math.round((px - x0) / (x1 - x0) * (N - 1)), 0, N - 1); };
+  hit.addEventListener('pointermove', ev => cfg.onHover(idxAt(ev), ev));
+  hit.addEventListener('pointerleave', () => cfg.onLeave());
+  return { setHover(i) { crosses.forEach(c => { if (i === null) c.setAttribute('visibility', 'hidden'); else { c.setAttribute('x1', X(i)); c.setAttribute('x2', X(i)); c.setAttribute('visibility', 'visible'); } }); } };
+}
+
+function placeTip(tip, container, ev, fallback) {
+  const cr = container.getBoundingClientRect();
+  let x, y;
+  if (ev) { x = ev.clientX - cr.left + 14; y = ev.clientY - cr.top + 14; }
+  else { const r = fallback.svg.getBoundingClientRect(); x = r.left - cr.left + fallback.x + 14; y = r.top - cr.top + fallback.y + 10; }
+  tip.style.display = 'block';
+  const w = tip.offsetWidth;
+  if (x + w > cr.width - 8) x = x - w - 28;
+  tip.style.left = Math.max(8, x) + 'px'; tip.style.top = y + 'px';
+}
+function row(parent, cls, value, name, extra) {
+  const r = document.createElement('div'); r.className = 'row';
+  const k = document.createElement('i'); k.className = 'key k' + cls; r.appendChild(k);
+  const v = document.createElement('span'); v.className = 'val'; v.textContent = value; r.appendChild(v);
+  const n = document.createElement('span'); n.className = 'nm'; n.textContent = name + (extra ? ' · ' + extra : ''); r.appendChild(n);
+  parent.appendChild(r);
+}
+
+// ---------------------------------------------------------------- section 1
+const sec1 = document.getElementById('sec1'), tt1 = document.getElementById('tt1');
+let cur = 'own', R = null, hoverI = null, charts = [];
+function renderSec1() {
+  const sc = SCEN[cur];
+  R = ENG.map(e => e.run(sc.turns));
+  document.getElementById('scenDesc').textContent = sc.desc;
+  document.getElementById('takeaway').textContent = takeaway(cur, R);
+  const n = sc.turns.length;
+  const onHover = (i, ev) => { hoverI = i; charts.forEach(c => c.setHover(i)); showTip1(i, ev); };
+  const onLeave = () => { hoverI = null; charts.forEach(c => c.setHover(null)); tt1.style.display = 'none'; };
+  const cS = lineChart(document.getElementById('chartS'), {
+    n, height: 270, yMin: 0, yMax: 1, yTicks: [0, 0.25, 0.5, 0.75, 1],
+    thresholds: [{ y: 0.78, label: 'HEART 0.78' }, { y: 0.35 }, { y: 0.32, label: 'GUT 0.32' }],
+    series: ENG.map((e, k) => ({ short: e.short, cls: e.cls, vals: R[k].map(r => r.ss) })), onHover, onLeave });
+  const cL = lanesChart(document.getElementById('chartLanes'), { n, engines: ENG.map((e, k) => ({ name: e.name, cls: e.cls, nodes: R[k].map(r => r.node) })), onHover, onLeave });
+  charts = [cS, cL];
+  // table view
+  const tb = document.getElementById('tbl1'); tb.textContent = '';
+  const hr = tb.insertRow(); ['Turn', 'Trust', 'Valid.', 'Entropy', 'Aband.', ...ENG.map(e => e.short + ' S_smooth · regime')].forEach(h => { const th = document.createElement('th'); th.textContent = h; hr.appendChild(th); });
+  sc.turns.forEach((tv, i) => {
+    const r = tb.insertRow();
+    [i, ...tv.map(v => v.toFixed(2)), ...R.map(res => res[i].ss.toFixed(3) + ' · ' + res[i].node)].forEach(v => { const td = r.insertCell(); td.className = 'num'; td.textContent = v; });
+  });
+}
+function showTip1(i, ev) {
+  const sc = SCEN[cur], [T, V, E, A] = sc.turns[i];
+  tt1.textContent = '';
+  const h = document.createElement('div'); h.className = 'tt-head'; h.textContent = 'Turn ' + i; tt1.appendChild(h);
+  const inp = document.createElement('div'); inp.className = 'tt-in';
+  inp.textContent = `Trust ${T.toFixed(2)} · Validation ${V.toFixed(2)} · Entropy ${E.toFixed(2)} · Abandonment ${A.toFixed(2)}`; tt1.appendChild(inp);
+  ENG.forEach((e, k) => row(tt1, e.cls, R[k][i].ss.toFixed(3), e.name, R[k][i].node));
+  placeTip(tt1, sec1, ev, charts[0].anchor(i));
+}
+const btns = document.getElementById('scenarioButtons');
+Object.entries(SCEN).forEach(([k, s]) => {
+  const b = document.createElement('button'); b.className = 'seg'; b.type = 'button'; b.textContent = s.label; b.dataset.k = k;
+  b.setAttribute('aria-pressed', k === cur ? 'true' : 'false');
+  b.addEventListener('click', () => selectScenario(k));
+  btns.appendChild(b);
+});
+function selectScenario(k) {
+  cur = k; hoverI = null; tt1.style.display = 'none';
+  [...btns.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k ? 'true' : 'false'));
+  renderSec1();
+}
+['chartS', 'chartLanes'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('keydown', ev => {
+    if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+    ev.preventDefault();
+    const n = SCEN[cur].turns.length;
+    hoverI = hoverI === null ? 0 : clamp(hoverI + (ev.key === 'ArrowRight' ? 1 : -1), 0, n - 1);
+    charts.forEach(c => c.setHover(hoverI)); showTip1(hoverI, null);
+  });
+  el.addEventListener('focus', () => { if (hoverI === null) hoverI = 0; charts.forEach(c => c.setHover(hoverI)); showTip1(hoverI, null); });
+  el.addEventListener('blur', () => { charts.forEach(c => c.setHover(null)); tt1.style.display = 'none'; hoverI = null; });
+});
+document.getElementById('showWarm').addEventListener('click', () => { selectScenario('warm'); sec1.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+
+// ---------------------------------------------------------------- section 2
+const W150 = SCEN.warm.turns;
+const recursiveGut = (() => { const [T, V, E, A] = warm; let s = T * V / (E * E + A + 0.01); for (let t = 1; t < 500; t++) { s *= Math.exp(-0.15 * t); if (sig(s) < 0.32) return t; } return null; })();
+const DRAIN = [
+  { lab: 'Your simulator sheet (λ 0.035)', v: firstNode(engineA(W150, 0.035), 'GUT') },
+  { lab: 'The 4.62-turn version (λ 0.15)', v: firstNode(engineA(W150, 0.15), 'GUT') },
+  { lab: 'Recursive S_MOD·e^(−0.15t)', v: recursiveGut },
+  { lab: 'V3 paper', v: firstNode(engineC(W150), 'GUT') },
+];
+const tiles = document.getElementById('drainTiles');
+DRAIN.forEach(d => {
+  const t = document.createElement('div'); t.className = 'tile';
+  const l = document.createElement('div'); l.className = 'lab'; l.textContent = d.lab; t.appendChild(l);
+  const v = document.createElement('div'); v.className = 'v'; v.textContent = d.v === null ? 'Never' : 'Turn ' + d.v; t.appendChild(v);
+  const n = document.createElement('div'); n.className = 'note'; n.textContent = d.v === null ? 'in 150 turns' : 'before GUT lockdown'; t.appendChild(n);
+  tiles.appendChild(t);
+});
+
+// ---------------------------------------------------------------- section 4: amplitudes
+const sec4 = document.getElementById('sec4'), tt4 = document.getElementById('tt4');
+const asWritten = (S, P) => { const a = Math.cos(Math.PI / 2 * S) * (1 - P), b = Math.sin(Math.PI / 2 * S) + P * (1 - S); const n = a * a + b * b; return { pA: a * a / n, norm: n }; };
+const fixed = (S, P) => { const th = Math.PI / 2 * ((1 - P) * S + P / 2); return Math.cos(th) ** 2; };
+let ampChart = null, ampHover = null;
+function renderAmp() {
+  const S = +document.getElementById('sSlider').value;
+  document.getElementById('sOut').textContent = S.toFixed(2);
+  const N = 101, phis = Array.from({ length: N }, (_, i) => i / 100);
+  const w = phis.map(p => asWritten(S, p)), f = phis.map(p => fixed(S, p));
+  ampChart = lineChart(document.getElementById('chartAmp'), {
+    n: N, height: 230, yMin: 0, yMax: 1, yTicks: [0, 0.25, 0.5, 0.75, 1], right: 40, endLabels: false,
+    xTicks: [0, 25, 50, 75, 100], xFmt: i => 'Φ ' + (i / 100).toFixed(2),
+    thresholds: [{ y: 0.5, label: '50/50' }],
+    series: [{ short: 'written', cls: 1, vals: w.map(o => o.pA) }, { short: 'fix', cls: 2, vals: f }],
+    onHover: (i, ev) => { ampHover = i; ampChart.setHover(i); tipAmp(i, ev, S, w, f); },
+    onLeave: () => { ampHover = null; ampChart.setHover(null); tt4.style.display = 'none'; },
+  });
+  document.getElementById('ampNote').textContent =
+    `As written, at S = ${S.toFixed(2)} the two probabilities add up to ${w[0].norm.toFixed(3)} at Φ = 0, ${w[50].norm.toFixed(3)} at Φ = 0.5 and ${w[100].norm.toFixed(3)} at Φ = 1. They should always add to 1, so the curve shown is renormalized.`;
+}
+function tipAmp(i, ev, S, w, f) {
+  tt4.textContent = '';
+  const h = document.createElement('div'); h.className = 'tt-head'; h.textContent = `Φ ${(i / 100).toFixed(2)} · S ${S.toFixed(2)}`; tt4.appendChild(h);
+  row(tt4, 1, w[i].pA.toFixed(3), 'As written', 'raw total ' + w[i].norm.toFixed(3));
+  row(tt4, 2, f[i].toFixed(3), 'Normalized fix');
+  placeTip(tt4, sec4, ev, ampChart.anchor(i));
+}
+document.getElementById('sSlider').addEventListener('input', renderAmp);
+document.getElementById('chartAmp').addEventListener('keydown', ev => {
+  if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return; ev.preventDefault();
+  ampHover = ampHover === null ? 50 : clamp(ampHover + (ev.key === 'ArrowRight' ? 5 : -5), 0, 100);
+  const S = +document.getElementById('sSlider').value, phis = Array.from({ length: 101 }, (_, i) => i / 100);
+  ampChart.setHover(ampHover); tipAmp(ampHover, null, S, phis.map(p => asWritten(S, p)), phis.map(p => fixed(S, p)));
+});
+document.getElementById('chartAmp').addEventListener('blur', () => { ampChart.setHover(null); tt4.style.display = 'none'; ampHover = null; });
+
+// ---------------------------------------------------------------- section 4: lattice angle
+function renderAngle() {
+  const t = +document.getElementById('dSlider').value;
+  document.getElementById('dOut').textContent = t.toFixed(2);
+  const b = [0.5, 0.5, 0.5], p = [t, t, t];
+  const dot = b.reduce((s, v, i) => s + v * p[i], 0), nb = Math.hypot(...b), np = Math.hypot(...p);
+  document.getElementById('angV').textContent = np === 0 ? 'undefined' : Math.acos(clamp(dot / (nb * np), -1, 1)).toFixed(3);
+  document.getElementById('distV').textContent = Math.hypot(...b.map((v, i) => v - p[i])).toFixed(2);
+}
+document.getElementById('dSlider').addEventListener('input', renderAngle);
+
+// ---------------------------------------------------------------- boot
+function renderAll() { renderSec1(); renderAmp(); renderAngle(); }
+renderAll();
+let rt = null;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { renderSec1(); renderAmp(); }, 120); });
+window.__apex = { engineA, engineB, engineC, SCEN, DRAIN };
+})();
+</script>
+</body>
+</html>
