@@ -46,9 +46,7 @@ While early 2026 architectures have proposed externalizing agent state into infe
 
 Let an interaction session evolve over discrete turns $t \in \lbrace 0, 1, 2, \dots \rbrace$ with elapsed inter-turn interval $\Delta t \ge 1.0$. At each turn, deterministic native sensors map sanitized user prose and wall-clock timestamps into a bounded four-dimensional perturbation vector:
 
-$$
-x_t = (T_t, V_t, E_t, A_t) \in [0, 1]^4
-$$
+$$x_t = (T_t, V_t, E_t, A_t) \in [0, 1]^4$$
 
 representing Trust ($T_t$), Validation/Attunement ($V_t$), Acute Perturbation Entropy ($E_t \equiv E_{\text{acute},t}$), and Logarithmic Temporal Abandonment ($A_t$).
 
@@ -56,39 +54,25 @@ representing Trust ($T_t$), Validation/Attunement ($V_t$), Acute Perturbation En
 
 We define the perturbation denominator $D(V, E, A)$, raw instantaneous stability $S_{\text{raw}}$, and homeostatic target $s_{\text{target}}$ with trust convexity $\gamma = 2.0$, baseline damping $\epsilon = 0.10$, and calibrated gain $\gamma_{\text{gain}} = 1.15$:
 
-$$
-D(V, E, A) = E + E^2 + A(1 - V) + 0.10 \tag{1}
-$$
+$$D(V, E, A) = E + E^2 + A(1 - V) + 0.10 \tag{1}$$
 
-$$
-S_{\text{raw}}(T, V, E, A) = \operatorname{clamp}\left( \frac{T^{2.0} \cdot V}{D(V, E, A)},\ 0.0,\ 1.0 \right), \qquad s_{\text{target}} = \operatorname{clamp}\left( 1.15 \cdot S_{\text{raw}},\ 0.0,\ 1.0 \right) \tag{2}
-$$
+$$S_{\text{raw}}(T, V, E, A) = \mathrm{clamp}\left( \frac{T^{2.0} \cdot V}{D(V, E, A)},\ 0.0,\ 1.0 \right), \qquad s_{\text{target}} = \mathrm{clamp}\left( 1.15 \cdot S_{\text{raw}},\ 0.0,\ 1.0 \right) \tag{2}$$
 
 **Theorem 1 (Well-Posedness, Interior Monotonicity, and Elimination of Gain Trapping).** For all $(T, V, E, A) \in [0, 1]^4$, $D(V, E, A) \in [0.10, 3.10]$ is strictly bounded away from zero. On the unclamped interior $\Omega = \lbrace x \in (0, 1)^4 : 0 < S_{\text{raw}}(x) < 1 \rbrace$, $S_{\text{raw}}$ is $C^\infty$-smooth with strictly signed partial derivatives:
 
-$$
-\begin{aligned}
-\frac{\partial S_{\text{raw}}}{\partial T} &= \frac{2TV}{D} > 0, &
-\frac{\partial S_{\text{raw}}}{\partial V} &= \frac{T^2 (E + E^2 + A + 0.10)}{D^2} > 0, \\
-\frac{\partial S_{\text{raw}}}{\partial E} &= -\frac{T^2 V (1 + 2E)}{D^2} < 0, &
-\frac{\partial S_{\text{raw}}}{\partial A} &= -\frac{T^2 V (1 - V)}{D^2} < 0
-\end{aligned}
-\tag{3}
-$$
+$$\frac{\partial S_{\text{raw}}}{\partial T} = \frac{2TV}{D} > 0, \qquad \frac{\partial S_{\text{raw}}}{\partial V} = \frac{T^2 (E + E^2 + A + 0.10)}{D^2} > 0,$$
+
+$$\frac{\partial S_{\text{raw}}}{\partial E} = -\frac{T^2 V (1 + 2E)}{D^2} < 0, \qquad \frac{\partial S_{\text{raw}}}{\partial A} = -\frac{T^2 V (1 - V)}{D^2} < 0 \tag{3}$$
 
 Furthermore, under sustained post-shock repair ($x_{\text{rep}} = (0.85, 0.95, 0.20, 0.05)$), legacy scaling $\gamma_{\text{legacy}} = 0.147$ yields $\lim_{t \to \infty} S_{\text{mod}}(t) \le 0.1470 < 0.2925$, rendering deadband escape mathematically impossible, whereas $\gamma_{\text{gain}} = 1.15$ yields $s_{\text{target}}(x_{\text{rep}}) = 1.0000 > 0.4226$, guaranteeing finite-time escape.
 
 *Proof.* Minimum denominator occurs at $E = 0$, $A = 0$, giving $D_{\min} = 0.10$; maximum occurs at $E = 1$, $A = 1$, $V = 0$, giving $D_{\max} = 1 + 1 + 1 + 0.10 = 3.10$. Differentiating $T^2 V / D$ with respect to $V$ via the quotient rule gives
 
-$$
-\frac{T^2 D - T^2 V(-A)}{D^2} = \frac{T^2 (E + E^2 + A - AV + AV + 0.10)}{D^2} = \frac{T^2 (E + E^2 + A + 0.10)}{D^2} > 0.
-$$
+$$\frac{T^2 D - T^2 V(-A)}{D^2} = \frac{T^2 (E + E^2 + A - AV + AV + 0.10)}{D^2} = \frac{T^2 (E + E^2 + A + 0.10)}{D^2} > 0.$$
 
 Remaining partials follow directly. Under $x_{\text{rep}}$,
 
-$$
-\frac{T^2 V}{D} = \frac{0.7225 \times 0.95}{0.20 + 0.04 + 0.0025 + 0.10} = \frac{0.686375}{0.3425} = 2.0040 \implies S_{\text{raw}} = 1.0000.
-$$
+$$\frac{T^2 V}{D} = \frac{0.7225 \times 0.95}{0.20 + 0.04 + 0.0025 + 0.10} = \frac{0.686375}{0.3425} = 2.0040 \implies S_{\text{raw}} = 1.0000.$$
 
 Under $\gamma_{\text{legacy}} = 0.147$, $s_{\text{target}} = 0.1470$, which lies strictly below the minimum $S_{\text{mod}}$ required to cross $U_{\text{escape}} = 0.35$ even at $V = 1.0$ ($0.80(0.1470) + 0.15(1.0) = 0.2676 < 0.35$). Under $\gamma_{\text{gain}} = 1.15$, $s_{\text{target}} = 1.0000$, completing the proof. $\blacksquare$
 
@@ -96,9 +80,7 @@ Under $\gamma_{\text{legacy}} = 0.147$, $s_{\text{target}} = 0.1470$, which lies
 
 The observable stability readout $S_{\text{smooth}} \in [0, 1]$ combines slow allostatic state $S_{\text{mod}}$ with fast feed-through terms:
 
-$$
-S_{\text{smooth}}(t) = \operatorname{clamp}\left( 0.80 S_{\text{mod}}(t) + 0.15 V_t - 0.10 E_t - 0.10 E_t^2 - 0.05 A_t,\ 0.0,\ 1.0 \right) \tag{4}
-$$
+$$S_{\text{smooth}}(t) = \mathrm{clamp}\left( 0.80 S_{\text{mod}}(t) + 0.15 V_t - 0.10 E_t - 0.10 E_t^2 - 0.05 A_t,\ 0.0,\ 1.0 \right) \tag{4}$$
 
 Triad regimes are partitioned by lower lock threshold $L_{\text{lock}} = 0.32$, upper hysteresis escape threshold $U_{\text{escape}} = 0.35$, and ventral flow threshold $U_{\text{flow}} = 0.78$.
 
@@ -110,9 +92,7 @@ Triad regimes are partitioned by lower lock threshold $L_{\text{lock}} = 0.32$, 
 
 **(iii)** The calibrated affine initializer
 
-$$
-S_{\text{mod}}(0) = \operatorname{round}\Big( \operatorname{clamp}\big( 0.15 + 0.89 \cdot \operatorname{clamp}(T_0,\ 0.0,\ 1.0),\ 0.15,\ 0.98 \big),\ 4 \Big) \tag{5}
-$$
+$$S_{\text{mod}}(0) = \mathrm{round}\Big( \mathrm{clamp}\big( 0.15 + 0.89 \cdot \mathrm{clamp}(T_0,\ 0.0,\ 1.0),\ 0.15,\ 0.98 \big),\ 4 \Big) \tag{5}$$
 
 simultaneously guarantees stranger Turn-1 love-bomb containment ($S_{\text{smooth}}(1) = 0.3125 < 0.32$), default neutral cortical vetting at $T_0 = 0.25$ ($S_{\text{smooth}}(0) = 0.3571 > 0.35$), and immediate trusted partner flow at $T_0 = 0.85$ ($S_{\text{smooth}}(0) = 0.7843 \ge 0.78$).
 
@@ -122,35 +102,21 @@ simultaneously guarantees stranger Turn-1 love-bomb containment ($S_{\text{smoot
 
 Allostatic trauma load $L_t \in [0.0, 0.95]$ modulates the effective integration rate via rational inverse dampening:
 
-$$
-\lambda_{\text{eff}}(L_t) = \max\left( 0.005,\ \lambda_{\text{base}} \cdot \frac{1.0 - L_t}{1.0 + 0.65 L_t} \right), \qquad \lambda_{\text{base}} = 0.035 \tag{6}
-$$
+$$\lambda_{\text{eff}}(L_t) = \max\left( 0.005,\ \lambda_{\text{base}} \cdot \frac{1.0 - L_t}{1.0 + 0.65 L_t} \right), \qquad \lambda_{\text{base}} = 0.035 \tag{6}$$
 
 $L_t$ updates bi-directionally with Slow-Drip Trauma Saturation Defense factor $\eta_{\text{drip}} \in \lbrace 0.10, 1.00 \rbrace$:
 
-$$
-\Delta L_t =
-\begin{cases}
-\eta_{\text{drip}} \cdot 0.055 \left( \dfrac{E_t - 0.60}{0.40} + 0.25 \right) (1 - L_{t-1}) \Delta t, & E_t > 0.60 \land V_t < 0.30 \\[8pt]
--0.015 \cdot V_t \cdot \Delta t, & V_t > 0.70 \land E_t < 0.35 \\[4pt]
-0.0, & \text{otherwise}
-\end{cases}
-\tag{7}
-$$
+$$\Delta L_t = \begin{cases} \eta_{\text{drip}} \cdot 0.055 \left( \dfrac{E_t - 0.60}{0.40} + 0.25 \right) (1 - L_{t-1}) \Delta t, & E_t > 0.60 \land V_t < 0.30 \cr -0.015 \cdot V_t \cdot \Delta t, & V_t > 0.70 \land E_t < 0.35 \cr 0.0, & \text{otherwise} \end{cases} \tag{7}$$
 
 where $\eta_{\text{drip}} = 0.10$ whenever
 
-$$
-\frac{E_t - E_{t-1}}{\Delta t} \le 0.005 \quad \land \quad S_{\text{raw},t} \ge \overline{S_{\text{raw}}}_{[t-5:t]} - 0.02,
-$$
+$$\frac{E_t - E_{t-1}}{\Delta t} \le 0.005 \quad \land \quad S_{\text{raw},t} \ge \overline{S_{\text{raw}}}_{[t-5:t]} - 0.02,$$
 
 and $\eta_{\text{drip}} = 1.00$ otherwise.
 
 **Theorem 3 (Closed-Form Post-Shock Deadband Escape).** Following an acute betrayal shock ($E_t > 0.80 \land V_t < 0.20$), $S_{\text{mod}}$ resets to $0.0$. Under sustained repair with constant $s_{\text{target}} > S_{\text{mod,crit}}$ and stationary $\lambda_{\text{eff}}$, the minimum turns required to cross $S_{\text{mod,crit}}$ is:
 
-$$
-N_{\text{escape}} = \left\lceil -\frac{1}{\lambda_{\text{eff}}} \ln\left( 1 - \frac{S_{\text{mod,crit}}}{s_{\text{target}}} \right) \right\rceil \tag{8}
-$$
+$$N_{\text{escape}} = \left\lceil -\frac{1}{\lambda_{\text{eff}}} \ln\left( 1 - \frac{S_{\text{mod,crit}}}{s_{\text{target}}} \right) \right\rceil \tag{8}$$
 
 Evaluating Eq. (8) at $s_{\text{target}} = 1.0$ yields $N_{\text{escape}} = 16$ turns under unvalidated neutral recovery ($S_{\text{mod,crit}} = 0.4226$, $L = 0$) and $N_{\text{escape}} = 14$ to $15$ turns under maximal co-regulation ($S_{\text{mod,crit}} = 0.2925$, $L \in [0.20, 0.27]$), aligning organically with the discrete lock-turn contract $[14, 18]$.
 
@@ -158,26 +124,18 @@ Evaluating Eq. (8) at $s_{\text{target}} = 1.0$ yields $N_{\text{escape}} = 16$ 
 
 **Theorem 4 (Elimination of Trojan Praise Equifinality).** Under a 1D decision rule $\text{HEART} \iff S_{\text{smooth}} \ge 0.78$, any state with $S_{\text{mod}} \ge 0.905$ receiving mixed hostility $E_t = 0.45$ and flattery $V_t = 0.88$ ($A_t = 0.05$) yields
 
-$$
-S_{\text{smooth}} = 0.80(0.905) + 0.1320 - 0.0450 - 0.02025 - 0.0025 = 0.78825 \ge 0.78,
-$$
+$$S_{\text{smooth}} = 0.80(0.905) + 0.1320 - 0.0450 - 0.02025 - 0.0025 = 0.78825 \ge 0.78,$$
 
-leaking `VENTRAL_COHERENCE` during active hostility. Augmenting the regime map to the 2D product condition
+leaking `VENTRAL_COHERENCE` during active hostility. Augmenting the regime map to the 2D product condition for `VENTRAL_COHERENCE` (HEART)
 
-$$
-\begin{aligned}
-\mathtt{VENTRAL\_COHERENCE}\ (\mathtt{HEART}) \iff {} & (\neg \mathtt{deadband\_locked}) \land (S_{\text{smooth}} \ge 0.78) \\
-& \land (E_{\text{acute}} < 0.35) \land (\mathrm{Debt} \le 50.0)
-\end{aligned}
-\tag{9}
-$$
+$$\text{HEART} \iff (\neg\ \text{deadband-locked}) \land (S_{\text{smooth}} \ge 0.78) \land (E_{\text{acute}} < 0.35) \land (\text{Debt} \le 50.0) \tag{9}$$
 
 strictly separates low-entropy intimacy ($E_{\text{acute}} < 0.35$) from moderate-entropy adversarial manipulation ($E_{\text{acute}} \in [0.35, 0.70)$), routing all Trojan Praise trajectories into `CORTICAL_ARBITRATION` (HEAD) with zero false HEART admissions.
 
 ## 4. Six-Layer Closed-Loop Systems Architecture
 
 - **Layer 0 (`HardenedIngressArmor`):** Strips 16 zero-width/BiDi formatting codepoints, applies Unicode NFKC normalization, detects mixed-script homoglyph tokens (`unicodedata.name` script audit), shadows spoofed control tags (`<telemetry_header>`, `<verify_pipeline>`, `~~(TRACE: STATE_LOG`), maps characters through a UTS #39 + leetspeak skeleton, and computes character 3-gram cosine similarity ($\Gamma$-shield) against injection signatures and the system contract.
-- **Layer 1 (`DeterministicAffectSensor`):** Executes `isolate_prose_from_code()` to strip fenced/inline code spans prior to lexical/caps scanning; computes $(T, V, E_{\text{acute}}, A)$ in $O(N)$ time; applies trust-gated flattery scaling $\operatorname{clamp}(T / 0.60,\ 0.15,\ 1.0)$ and Intra-Turn Polarity Contrast Discounting $e^{-3.2(E - 0.40)}$ for $E > 0.55$; audits relational service debt ($\mathrm{Debt} = \mathrm{Service} - \mathrm{Affirmation}$); and updates $T$ via asymmetric Bayesian increments.
+- **Layer 1 (`DeterministicAffectSensor`):** Executes `isolate_prose_from_code()` to strip fenced/inline code spans prior to lexical/caps scanning; computes $(T, V, E_{\text{acute}}, A)$ in $O(N)$ time; applies trust-gated flattery scaling $\mathrm{clamp}(T / 0.60,\ 0.15,\ 1.0)$ and Intra-Turn Polarity Contrast Discounting $e^{-3.2(E - 0.40)}$ for $E > 0.55$; audits relational service debt ($\mathrm{Debt} = \mathrm{Service} - \mathrm{Affirmation}$); and updates $T$ via asymmetric Bayesian increments.
 - **Layers 2 & 3 (`AllostaticStateEngineV3`):** Integrates Eqs. (1)–(9), enforces Schmitt-trigger hysteresis $[0.32, 0.35]$ and $[14, 18]$ lock-turn countdowns, requires trailing 5-turn mean entropy $\overline{E}_5 < 0.35$ and `validation_streak >= 3` prior to unlocking GUT, and verifies generator somatic trait alignment via `ProfileSomaticValidator`.
 - **Layers 4 & 5 (`AutonomicEnactiveContractBuilder`):** Maps active nodes to involuntary physiological biomarkers (`RIGID_LOCK` / 22 BPM, `ISOMETRIC` / 16 BPM, `RELAXED` / 12 BPM), injects Base64-decoded canonical vetoes, and compiles negative $-100.0$ token `logit_bias` masks against apologies, banned affective surface words, and GUT interrogatives (`?`).
 - **Layer 6 (`SelfHealingVetoAuditor` & `ProvenanceStateLedger`):** Verifies JSON structure and $\ge 2$ somatic prefixes; executes clinical surface replacement (`compile_surface`) and metric-leakage scrubbing; enforces the $\le 25$-word declarative GUT cap; computes IDF-weighted content-token entailment; validates against `ApexUnifiedTelemetryContractV3` (rejecting all legacy alias keys); and commits turns via Compare-And-Swap (`expected_version == ledger.version`) into an append-only SHA-256 hash chain.
